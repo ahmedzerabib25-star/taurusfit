@@ -128,6 +128,7 @@
           'products.title':'Products','products.add':'Add Product','products.search':'Search products…',
           'products.col.product':'Product','products.col.categories':'Categories',
           'products.col.shades':'Shades / Options','products.col.variants':'Variants / Prices',
+          'products.col.ecomRef':'E-com Ref',
           'products.col.stock':'Stock','products.col.status':'Status','products.col.actions':'Actions',
           'products.empty':'No products',
           'cats.title':'Categories','cats.add':'Add Category','cats.empty':'No categories yet',
@@ -225,6 +226,7 @@
           'products.title':'Produits','products.add':'Ajouter un produit','products.search':'Rechercher des produits…',
           'products.col.product':'Produit','products.col.categories':'Catégories',
           'products.col.shades':'Teintes / Options','products.col.variants':'Variantes / Prix',
+          'products.col.ecomRef':'Ref e-com',
           'products.col.stock':'Stock','products.col.status':'Statut','products.col.actions':'Actions',
           'products.empty':'Aucun produit',
           'cats.title':'Catégories','cats.add':'Ajouter une catégorie','cats.empty':'Aucune catégorie',
@@ -322,6 +324,7 @@
           'products.title':'المنتجات','products.add':'إضافة منتج','products.search':'ابحث عن منتجات…',
           'products.col.product':'المنتج','products.col.categories':'الفئات',
           'products.col.shades':'الألوان / الخيارات','products.col.variants':'الأنواع / الأسعار',
+          'products.col.ecomRef':'مرجع e-com',
           'products.col.stock':'المخزون','products.col.status':'الحالة','products.col.actions':'إجراءات',
           'products.empty':'لا توجد منتجات',
           'cats.title':'الفئات','cats.add':'إضافة فئة','cats.empty':'لا توجد فئات بعد',
@@ -485,7 +488,7 @@
       // ROW MAPPERS (snake_case → camelCase)
       // ════════════════════════════════════════════
       function _remapProductRow(r) {
-        return { id: r.id, name: r.name_en || r.name || "", nameEn: r.name_en || r.name || "", nameFr: r.name_fr || "", nameAr: r.name_ar || "", brand: r.brand_en || r.brand || "", brandEn: r.brand_en || r.brand || "", brandFr: r.brand_fr || "", brandAr: r.brand_ar || "", categoryIds: (r.category_ids || "").split(",").filter(Boolean), subCategoryIds: (r.sub_category_ids || "").split(",").filter(Boolean), subSubCategoryIds: (r.sub_sub_category_ids || "").split(",").filter(Boolean), description: r.description_en || r.description || "", descriptionEn: r.description_en || r.description || "", descriptionFr: r.description_fr || "", descriptionAr: r.description_ar || "", imageUrl: r.image_url || [], variants: r.variants || [], flavors: r.flavors || [], stock: r.stock, discount: r.discount, freeDelivery: r.free_delivery === true || r.free_delivery === "true", status: r.status, hidden: r.hidden || false, createdAt: r.created_at };
+        return { id: r.id, name: r.name_en || r.name || "", nameEn: r.name_en || r.name || "", nameFr: r.name_fr || "", nameAr: r.name_ar || "", brand: r.brand_en || r.brand || "", brandEn: r.brand_en || r.brand || "", brandFr: r.brand_fr || "", brandAr: r.brand_ar || "", categoryIds: (r.category_ids || "").split(",").filter(Boolean), subCategoryIds: (r.sub_category_ids || "").split(",").filter(Boolean), subSubCategoryIds: (r.sub_sub_category_ids || "").split(",").filter(Boolean), description: r.description_en || r.description || "", descriptionEn: r.description_en || r.description || "", descriptionFr: r.description_fr || "", descriptionAr: r.description_ar || "", imageUrl: r.image_url || [], variants: r.variants || [], flavors: r.flavors || [], refArticle: r.ref_article || "", stock: r.stock, discount: r.discount, freeDelivery: r.free_delivery === true || r.free_delivery === "true", status: r.status, hidden: r.hidden || false, createdAt: r.created_at };
       }
       function _remapCategoryRow(r) {
         return { id: r.id, name: r.name_en || r.name || "", nameEn: r.name_en || "", nameFr: r.name_fr || "", nameAr: r.name_ar || "", description: r.description, imageUrl: r.image_url || "", createdAt: r.created_at };
@@ -500,7 +503,7 @@
         return { id: r.id, wilaya: r.wilaya, homePrice: r.home_price, officePrice: r.office_price, createdAt: r.created_at };
       }
       function _remapOrderRow(r) {
-        return { id: r.id, source: r.source, firstName: r.first_name, lastName: r.last_name, phone: r.phone, address: r.address, wilaya: r.wilaya, commune: r.commune, deliveryType: r.delivery_type, deliveryCost: r.delivery_cost, items: r.items || [], subtotal: r.subtotal, total: r.total, status: r.status, createdAt: r.created_at };
+        return { id: r.id, source: r.source, firstName: r.first_name, lastName: r.last_name, phone: r.phone, address: r.address, wilaya: r.wilaya, commune: r.commune, codeStopdesk: r.code_stopdesk || "", deliveryType: r.delivery_type, deliveryCost: r.delivery_cost, items: r.items || [], subtotal: r.subtotal, total: r.total, status: r.status, createdAt: r.created_at, ecomStatus: r.ecom_status || "", ecomTracking: r.ecom_tracking || "", ecomError: r.ecom_error || "", ecomSituation: r.ecom_situation || "", ecomEtatLogistique: r.ecom_etat_logistique || "", ecomLocked: r.ecom_locked === true };
       }
       // ROW BUILDERS (camelCase → snake_case)
       function _toProductRow(p) {
@@ -1552,7 +1555,7 @@
             (p.brandFr || "").toLowerCase().includes(filter),
         );
         if (!filtered.length) {
-          tbody.innerHTML = `<tr><td colspan="9"><div class="empty-state"><p>${t('products.empty')}</p></div></td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="10"><div class="empty-state"><p>${t('products.empty')}</p></div></td></tr>`;
           if (pag) pag.innerHTML = "";
           return;
         }
@@ -1581,6 +1584,24 @@
               })
               .filter(Boolean)
               .join("<br>");
+            const refArticleRows = (p.variants || []).length
+              ? (p.variants || [])
+                  .map((v) => {
+                    const lbl = v.label || (v.weight ? `${v.weight}${v.unit || ''}` : '');
+                    if (!lbl) return '';
+                    const safeLbl = lbl.replace(/'/g, "\\'");
+                    return `<div class="ecom-ref-row" style="display:flex;align-items:center;gap:5px;margin-bottom:3px">
+                      <span style="font-size:11px;color:var(--g400);min-width:38px">${_esc(lbl)}</span>
+                      <input type="text" class="form-control ecom-ref-input" style="padding:2px 6px;font-size:11px;height:24px" placeholder="ref_article"
+                        value="${_esc(v.refArticle || '')}"
+                        onchange="updateVariantRefArticle('${p.id}','${safeLbl}',this.value)" />
+                    </div>`;
+                  })
+                  .filter(Boolean)
+                  .join("")
+              : `<input type="text" class="form-control ecom-ref-input" style="padding:2px 6px;font-size:11px;height:24px" placeholder="ref_article"
+                  value="${_esc(p.refArticle || '')}"
+                  onchange="updateProductRefArticle('${p.id}',this.value)" />`;
             const _firstImg = Array.isArray(p.imageUrl) ? p.imageUrl[0] : p.imageUrl;
             const imgHtml = _firstImg
               ? `<img src="${_firstImg}" alt="" />`
@@ -1591,6 +1612,7 @@
           <td><span style="font-size:12px">${catNames}${subNames ? '<br><span style="color:var(--g400)">' + subNames + "</span>" : ""}</span></td>
           <td style="font-size:12px;color:var(--g600)">${flavorStr || "—"}</td>
           <td style="font-size:12px">${variantStr || "—"}</td>
+          <td style="min-width:150px">${refArticleRows || "—"}</td>
           <td>${p.stock}</td>
           <td><span class="badge badge-${p.status}">${cap(p.status)}</span>${p.hidden ? '<span class="badge" style="margin-left:4px;background:#f3f4f6;color:#6b7280;border:1px solid #e5e7eb">Hidden</span>' : ''}</td>
           <td><div class="action-group"><button class="act-btn act-edit" onclick="editProduct('${p.id}')">Edit</button><button class="act-btn ${p.hidden ? 'act-confirm' : ''}" style="gap:4px" onclick="toggleProductVisibility('${p.id}',${p.hidden})">${p.hidden ? '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>Show' : '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>Hide'}</button><button class="act-btn act-delete" onclick="confirmDelete('product','${p.id}')">Delete</button></div></td>
@@ -1598,6 +1620,97 @@
           })
           .join("");
         if (pag) pag.innerHTML = _pagCtrl(filtered.length, productPage, "setProductPage");
+      }
+
+      /* ── Auto-create on ecom-dz.com ──
+         Any variant (or no-variant product) saved without a ref_article gets
+         one generated and pushed to ecom-dz via POST /produits automatically,
+         so the catalog stays in sync without a manual admin step. */
+      function _skuSlug(s, maxLen) {
+        return String(s || "").toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, maxLen) || "X";
+      }
+      function _generateRefArticle(productId, variantLabel) {
+        return `TF-${String(productId).slice(-5)}-${_skuSlug(variantLabel || "ITEM", 14)}`;
+      }
+
+      async function _pushToEcomDz(items) {
+        try {
+          const res = await fetch(SUPABASE_URL + "/functions/v1/ecom-create-product", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", Authorization: "Bearer " + SUPABASE_ANON_KEY },
+            body: JSON.stringify({ items }),
+          });
+          const data = await res.json();
+          return data && data.success ? data.results : items.map(() => ({ ok: false, error: (data && data.error) || "request failed" }));
+        } catch (e) {
+          return items.map(() => ({ ok: false, error: e.message }));
+        }
+      }
+
+      async function autoLinkVariantRefs(productId, productName, variants) {
+        const missing = [];
+        (variants || []).forEach((v, i) => { if (v.label && !v.refArticle) missing.push(i); });
+        if (!missing.length) return;
+
+        const items = missing.map((i) => ({
+          refArticle: _generateRefArticle(productId, variants[i].label),
+          article: `${productName} - ${variants[i].label}`.slice(0, 255),
+        }));
+        const results = await _pushToEcomDz(items);
+
+        const newVariants = variants.map((v) => ({ ...v }));
+        let okCount = 0, failCount = 0;
+        missing.forEach((vi, idx) => {
+          if (results[idx] && results[idx].ok) {
+            newVariants[vi].refArticle = items[idx].refArticle;
+            okCount++;
+          } else {
+            failCount++;
+          }
+        });
+
+        if (okCount) {
+          await sb.from("products").update({ variants: newVariants }).eq("id", productId);
+          const pIdx = products.findIndex((p) => p.id === productId);
+          if (pIdx >= 0) products[pIdx].variants = newVariants;
+          renderProducts();
+        }
+        if (failCount) showToast(`${failCount} variant(s) failed to auto-create on ecom-dz`, "error");
+        else if (okCount) showToast(`Auto-linked ${okCount} variant(s) to ecom-dz`);
+      }
+
+      async function autoLinkProductRef(productId, productName) {
+        const refArticle = _generateRefArticle(productId, "");
+        const results = await _pushToEcomDz([{ refArticle, article: productName.slice(0, 255) }]);
+        if (results[0] && results[0].ok) {
+          await sb.from("products").update({ ref_article: refArticle }).eq("id", productId);
+          const pIdx = products.findIndex((p) => p.id === productId);
+          if (pIdx >= 0) products[pIdx].refArticle = refArticle;
+          renderProducts();
+          showToast("Auto-linked to ecom-dz");
+        } else {
+          showToast("Failed to auto-create on ecom-dz" + (results[0]?.error ? ": " + results[0].error : ""), "error");
+        }
+      }
+
+      async function updateVariantRefArticle(productId, variantLabel, newValue) {
+        const p = products.find((x) => x.id === productId);
+        if (!p) return;
+        const variants = (p.variants || []).map((v) => {
+          const lbl = v.label || (v.weight ? `${v.weight}${v.unit || ''}` : '');
+          return lbl === variantLabel ? { ...v, refArticle: newValue.trim() } : v;
+        });
+        p.variants = variants;
+        const { error } = await sb.from("products").update({ variants }).eq("id", productId);
+        showToast(error ? "Failed to save ref_article" : "ref_article saved", error ? "error" : "success");
+      }
+
+      async function updateProductRefArticle(productId, newValue) {
+        const p = products.find((x) => x.id === productId);
+        if (!p) return;
+        p.refArticle = newValue.trim();
+        const { error } = await sb.from("products").update({ ref_article: newValue.trim() }).eq("id", productId);
+        showToast(error ? "Failed to save ref_article" : "ref_article saved", error ? "error" : "success");
       }
 
       function refreshSubCatCheckboxes() {
@@ -1733,6 +1846,7 @@
         const existingLabelEn = v ? (v.labelEn || v.label || (v.weight ? `${v.weight}${v.unit || ''}` : '')) : '';
         const existingLabelFr = v ? (v.labelFr || '') : '';
         const existingLabelAr = v ? (v.labelAr || '') : '';
+        const existingRefArticle = v ? (v.refArticle || '') : '';
         div.innerHTML = `
           <div class="form-group variant-label-wrap" style="flex:2">
             <div class="variant-custom-block">
@@ -1743,6 +1857,7 @@
             </div>
           </div>
           <div class="form-group"><label>Price (DA)</label><input type="number" class="form-control variant-price-input" placeholder="0" value="${v ? v.price : ""}" /></div>
+          <div class="form-group" style="flex:1.4"><label title="Must match a ref_article on ecom-dz (POST /produits) for delivery auto-send to work">E-com ref_article</label><input type="text" class="form-control variant-refarticle-input" placeholder="e.g. LC 100" value="${_esc(existingRefArticle)}" /></div>
           <button class="btn-remove-variant" onclick="this.closest('.variant-row').remove();refreshStockMatrix()">×</button>`;
         list.appendChild(div);
         refreshStockMatrix();
@@ -1887,7 +2002,8 @@
             const labelAr = r.querySelector(".variant-label-ar")?.value.trim() || "";
             const label = labelEn;
             const priceEl = r.querySelector(".variant-price-input");
-            const v = { label, labelEn, labelFr, labelAr, price: parseFloat(priceEl?.value) || 0 };
+            const refArticle = r.querySelector(".variant-refarticle-input")?.value.trim() || "";
+            const v = { label, labelEn, labelFr, labelAr, price: parseFloat(priceEl?.value) || 0, refArticle };
             if (showMatrix) {
               v.flavorStock = {};
               document.querySelectorAll(`#stock-matrix-body input[data-vi="${vi}"]`).forEach(inp => {
@@ -1967,6 +2083,15 @@
             renderBundleList(document.getElementById("bundle-search")?.value || "");
             updateDashboard();
             // Silent background sync to pick up server-canonical IDs
+
+            // Auto-create on ecom-dz.com anything that isn't linked yet
+            const savedProductId = editingProductId || r.id;
+            if (variants.length > 0) {
+              autoLinkVariantRefs(savedProductId, nameEn, variants);
+            } else {
+              const existing = editingProductId ? products.find((p) => p.id === editingProductId) : null;
+              if (!existing || !existing.refArticle) autoLinkProductRef(savedProductId, nameEn);
+            }
           } else showToast("Error: " + (r.error || "Unknown"), "error");
         } catch (e) {
           showToast("Error: " + e.message, "error");
@@ -3225,6 +3350,16 @@
         return map[status] || "badge-waiting";
       }
 
+      function _ecomStatusBadge(status) {
+        const map = {
+          sent: { cls: "badge-delivered", label: "✅ Sent to ecom-dz" },
+          failed: { cls: "badge-canceled", label: "🚨 Failed" },
+          skipped: { cls: "badge-waiting", label: "⏭️ Skipped (manual)" },
+        };
+        const s = map[status] || { cls: "badge-waiting", label: "— Not sent" };
+        return `<span class="badge ${s.cls}">${s.label}</span>`;
+      }
+
       function renderOrders() {
         _selReset("order");
         const tbody = document.getElementById("orders-tbody");
@@ -3317,7 +3452,18 @@
               <div><span class="order-detail-label">Commune</span><span>${o.commune || "—"}</span></div>
               <div><span class="order-detail-label">Address</span><span>${o.address || "—"}</span></div>
               <div><span class="order-detail-label">Delivery Type</span><span>${o.deliveryType === "home" ? "🏠 Home Delivery" : "📦 Office Pickup"}</span></div>
+              ${o.codeStopdesk ? `<div><span class="order-detail-label">Stopdesk Code</span><span>${_esc(o.codeStopdesk)}</span></div>` : ""}
               <div><span class="order-detail-label">Source</span><span>${o.source || "—"}</span></div>
+            </div>
+          </div>
+          <div class="order-detail-section">
+            <div class="order-detail-title">E-com Delivery</div>
+            <div class="order-detail-grid">
+              <div><span class="order-detail-label">Status</span><span>${_ecomStatusBadge(o.ecomStatus)}</span></div>
+              ${o.ecomTracking ? `<div><span class="order-detail-label">Tracking</span><span><strong>${_esc(o.ecomTracking)}</strong></span></div>` : ""}
+              ${o.ecomError ? `<div><span class="order-detail-label">Reason</span><span style="color:var(--danger,#e33)">${_esc(o.ecomError)}</span></div>` : ""}
+              ${o.ecomSituation ? `<div><span class="order-detail-label">Last Event</span><span>${_esc(o.ecomSituation)}</span></div>` : ""}
+              ${o.ecomEtatLogistique ? `<div><span class="order-detail-label">Logistics State</span><span>${_esc(o.ecomEtatLogistique)}</span></div>` : ""}
             </div>
           </div>
           <div class="order-detail-section" id="order-items-section">
@@ -3347,13 +3493,17 @@
           </div>
           <div class="order-detail-section">
             <div class="order-detail-title">Update Status</div>
+            ${o.ecomLocked ? `
+            <div class="order-detail-label" style="display:flex;align-items:center;gap:6px;color:var(--g500);background:var(--g100);border-radius:6px;padding:8px 10px">
+              🔒 Status is managed automatically by ecom-dz delivery and can no longer be changed manually.
+            </div>` : `
             <div class="order-status-btns" id="order-status-btns-${safeId}">
               <button class="status-btn status-waiting${o.status==='waiting'?' active':''}" onclick="updateOrderStatus('${safeId}','waiting')">⏳ ${tStatus('waiting')}</button>
               <button class="status-btn status-confirmed${o.status==='confirmed'?' active':''}" onclick="updateOrderStatus('${safeId}','confirmed')">✅ ${tStatus('confirmed')}</button>
               <button class="status-btn status-chez_livreur${o.status==='chez_livreur'?' active':''}" onclick="updateOrderStatus('${safeId}','chez_livreur')">🚚 ${tStatus('chez_livreur')}</button>
               <button class="status-btn status-delivered${o.status==='delivered'?' active':''}" onclick="updateOrderStatus('${safeId}','delivered')">📦 ${tStatus('delivered')}</button>
               <button class="status-btn status-canceled${o.status==='canceled'?' active':''}" onclick="updateOrderStatus('${safeId}','canceled')">✖ ${tStatus('canceled')}</button>
-            </div>
+            </div>`}
           </div>
           <div class="order-detail-section" style="padding-top:0">
             <button class="act-btn act-delete" style="width:100%;justify-content:center;padding:9px" onclick="confirmDelete('order','${safeId}')">Delete Order</button>

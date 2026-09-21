@@ -122,11 +122,14 @@
     return {
       id: o.id, source: o.source || "", firstName: o.first_name || "", lastName: o.last_name || "",
       phone: o.phone || "", address: o.address || "", wilaya: o.wilaya || "", commune: o.commune || "",
+      idWilaya: o.id_wilaya != null ? Number(o.id_wilaya) : null, codeStopdesk: o.code_stopdesk || "",
       deliveryType: o.delivery_type || "", deliveryCost: Number(o.delivery_cost) || 0,
       promoCode: o.promo_code || "", promoDiscount: Number(o.promo_discount) || 0,
       items: Array.isArray(o.items) ? o.items : [],
       subtotal: Number(o.subtotal) || 0, total: Number(o.total) || 0,
       status: o.status || "waiting", createdAt: o.created_at,
+      ecomStatus: o.ecom_status || "", ecomTracking: o.ecom_tracking || "", ecomError: o.ecom_error || "",
+      ecomSituation: o.ecom_situation || "", ecomEtatLogistique: o.ecom_etat_logistique || "", ecomLocked: o.ecom_locked === true,
     };
   }
 

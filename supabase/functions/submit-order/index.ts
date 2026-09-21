@@ -4,6 +4,9 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TELEGRAM_BOT_TOKEN = Deno.env.get("TELEGRAM_BOT_TOKEN") || "";
 const TELEGRAM_CHAT_ID = Deno.env.get("TELEGRAM_CHAT_ID") || "";
+const ECOM_API_KEY = Deno.env.get("ECOM_API_KEY") || "";
+const ECOM_API_TOKEN = Deno.env.get("ECOM_API_TOKEN") || "";
+const ECOM_BASE_URL = "https://ecom-dz.com/api_v2";
 const GOOGLE_SHEETS_WEBHOOK_URL = Deno.env.get("GOOGLE_SHEETS_WEBHOOK_URL") ||
   "https://script.google.com/macros/s/AKfycbz6NiJwraBUx2sUsHVoKIZDJg7_lNjJYa9gSfcTMvO2cOz6mqu32TDXkEmnKgYOSEvU7Q/exec";
 
@@ -48,6 +51,108 @@ async function sendToSheet(order: any) {
       }),
     });
   } catch (_) { /* silent */ }
+}
+
+function normalizePhone(raw: string): string {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.startsWith("213")) return "0" + digits.slice(3);
+  if (!digits.startsWith("0")) return "0" + digits;
+  return digits;
+}
+
+// Creates the colis on ecom-dz.com for a single-item order and writes the
+// result (tracking / error) back onto the order row. Multi-item orders and
+// items with no mapped ref_article are skipped, not sent, per current scope.
+async function sendToEcomDz(order: {
+  id: string; firstName: string; lastName: string; phone: string; address: string;
+  idWilaya: number | null; commune: string; codeStopdesk: string; deliveryType: string;
+  items: any[]; total: number;
+}) {
+  const update = (fields: Record<string, unknown>) =>
+    sb.from("orders").update(fields).eq("id", order.id);
+
+  if (!order.idWilaya) {
+    await update({ ecom_status: "skipped", ecom_error: "missing id_wilaya" });
+    return;
+  }
+
+  if (!Array.isArray(order.items) || order.items.length !== 1) {
+    await update({ ecom_status: "skipped", ecom_error: "multi_item_order" });
+    return;
+  }
+
+  const item = order.items[0];
+  let refArticle = "";
+  if (item.productId) {
+    const { data: rows } = await sb.from("products").select("variants, ref_article").eq("id", item.productId).limit(1);
+    const row = rows && rows[0] ? rows[0] : null;
+    const variants: any[] = row ? (row.variants || []) : [];
+    const itemVariantLabel = String(item.variant || "").trim().toLowerCase();
+    const match = variants.find((v: any) => {
+      const vLabel = String(v.labelEn || v.label || "").trim().toLowerCase();
+      return vLabel === itemVariantLabel;
+    });
+    refArticle = match && match.refArticle
+      ? String(match.refArticle).trim()
+      : (!variants.length && row?.ref_article ? String(row.ref_article).trim() : "");
+  }
+
+  if (!refArticle) {
+    await update({ ecom_status: "skipped", ecom_error: "no ecom-dz ref_article mapped for this variant" });
+    await sendTelegram(
+      `⚠️ <b>Delivery not auto-sent</b>\nOrder #${order.id.slice(-8)} — no ecom-dz ref_article mapped for "${item.name || ""}"${item.variant ? " (" + item.variant + ")" : ""}.\nCreate this product/variant on ecom-dz, then add its ref_article in the admin panel.`
+    );
+    return;
+  }
+
+  if (!ECOM_API_KEY || !ECOM_API_TOKEN) {
+    await update({ ecom_status: "failed", ecom_error: "ecom-dz credentials not configured" });
+    return;
+  }
+
+  const isStopdesk = order.deliveryType === "office";
+  const colis: Record<string, unknown> = {
+    nom_complet: `${order.firstName} ${order.lastName}`.trim().slice(0, 60),
+    mobile_1: normalizePhone(order.phone),
+    id_wilaya: order.idWilaya,
+    stopdesk: isStopdesk ? 1 : 0,
+    ref_article: refArticle,
+    quantite: Number(item.qty) || 1,
+    total: Number(order.total) || 0,
+    id_externe: order.id,
+    confirmee: 0,
+  };
+  if (isStopdesk) colis.code_stopdesk = order.codeStopdesk;
+  else colis.commune = order.commune;
+  if (order.address) colis.adresse = String(order.address).slice(0, 100);
+
+  try {
+    const res = await fetch(`${ECOM_BASE_URL}/colis`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-API-Key": ECOM_API_KEY, "X-API-Token": ECOM_API_TOKEN },
+      body: JSON.stringify([colis]),
+    });
+    const data = await res.json().catch(() => null);
+
+    if (!res.ok || !data) {
+      const errCode = data?.error?.code || `http_${res.status}`;
+      await update({ ecom_status: "failed", ecom_error: errCode });
+      await sendTelegram(`🚨 <b>ecom-dz order creation failed</b>\nOrder #${order.id.slice(-8)}: ${errCode}`);
+      return;
+    }
+
+    const result = Array.isArray(data.resultats) ? data.resultats[0] : null;
+    if (result && result.ok) {
+      await update({ ecom_status: "sent", ecom_tracking: result.tracking || "", ecom_error: "" });
+    } else {
+      const reason = result?.erreur || "unknown_error";
+      await update({ ecom_status: "failed", ecom_error: reason });
+      await sendTelegram(`🚨 <b>ecom-dz order creation failed</b>\nOrder #${order.id.slice(-8)}: ${reason}`);
+    }
+  } catch (e: any) {
+    await update({ ecom_status: "failed", ecom_error: e.message || "network_error" });
+    await sendTelegram(`🚨 <b>ecom-dz order creation failed</b>\nOrder #${order.id.slice(-8)}: ${e.message || "network_error"}`);
+  }
 }
 
 // Port of _adjustStock from code.gs (direction: -1 deduct, +1 restore)
@@ -130,6 +235,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const {
       action, firstName, lastName, phone, address, wilaya, commune,
+      idWilaya, codeStopdesk,
       deliveryType, deliveryCost, promoCode, promoDiscount,
       items, subtotal, total,
     } = body;
@@ -175,6 +281,8 @@ Deno.serve(async (req: Request) => {
       address: address || "",
       wilaya: wilaya || "",
       commune: commune || "",
+      id_wilaya: Number(idWilaya) || null,
+      code_stopdesk: codeStopdesk || "",
       delivery_type: deliveryType || "",
       delivery_cost: Number(deliveryCost) || 0,
       promo_code: promoCode || "",
@@ -205,6 +313,13 @@ Deno.serve(async (req: Request) => {
 
     // Deduct stock
     await adjustStock(items || [], -1);
+
+    // Create the colis on ecom-dz.com (single-item orders with a mapped ref_article only)
+    await sendToEcomDz({
+      id, firstName: firstName || "", lastName: lastName || "", phone: phone || "", address: address || "",
+      idWilaya: Number(idWilaya) || null, commune: commune || "", codeStopdesk: codeStopdesk || "",
+      deliveryType: deliveryType || "", items: items || [], total: Number(total) || 0,
+    });
 
     // Google Sheets sync
     await sendToSheet({

@@ -116,6 +116,12 @@ Deno.serve(async (req: Request) => {
     const oldStatus = order.status || "waiting";
     const items: any[] = order.items || [];
 
+    if (order.ecom_locked) {
+      return new Response(JSON.stringify({ success: false, error: "Order status is managed automatically by ecom-dz delivery and can no longer be changed manually." }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
     // Update status
     const { error } = await sb.from("orders").update({ status }).eq("id", id);
     if (error) {
