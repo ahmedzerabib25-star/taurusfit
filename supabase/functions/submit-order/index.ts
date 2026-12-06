@@ -48,6 +48,7 @@ async function sendToSheet(order: any) {
         stopdesk: order.deliveryType === "office" ? `${order.wilaya || ""} ${order.commune || ""}`.trim() : "",
         refArticle: itemsArr.map((it) => it.productId).join(" + "),
         date: new Date().toLocaleDateString("fr-DZ"),
+        variante: itemsArr.map((it) => [it.variant, it.flavor].filter(Boolean).join(" / ")).join(" + "),
       }),
     });
   } catch (_) { /* silent */ }
